@@ -1,6 +1,7 @@
 # Build matrix for this recipe (see conda-forge "multi-python" convention
-# with rattler-build: the `python` list defines the variants to build,
-# while the recipe itself only constrains `python >=3.10` in `run`).
+# with rattler-build: the `python` list defines the variants to build).
+# Note: python 3.15 is not in the current conda-forge pinning yet, so it
+# cannot be added here until it lands upstream.
 python:
   - "3.11.*"
   - "3.12.*"
