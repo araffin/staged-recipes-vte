@@ -1,0 +1,156 @@
+# Build `links_and_nodes` conda packages locally
+
+How to build the `liblinks_and_nodes` recipe locally with rattler-build (via the
+repo's `build-locally.py`, conda-forge Docker image) and upload the results to
+a personal channel.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `recipes/links_and_nodes/recipe.yaml` | The recipe (package `liblinks_and_nodes`, built with scons) |
+| `recipes/links_and_nodes/conda_build_config.yaml` | Variant matrix: python versions + extra channels |
+| `build-locally.py` | Entry point: runs the conda-forge anvil Docker image, then rattler-build |
+| `build_artifacts/linux-64/` | Output: `.conda` files + `repodata.json` (a valid channel dir) |
+
+## Prerequisites
+
+- Docker — the build runs in `quay.io/condaforge/linux-anvil-x86_64:alma10`
+  (pulled on first run, ~2 GB; later runs reuse `build_artifacts/pkg_cache`).
+- Dependencies **not** on conda-forge must already be built on the `araffin`
+  channel: `vte-gtk3`, `gtksourceview-gtk3`, `libstring_util`, `libtomcrypt`.
+  The recipe's `conda_build_config.yaml` adds them via
+  `channel_sources: "araffin,conda-forge"`.
+- You must be on a branch other than `main` (`build-locally.py` refuses `main`).
+
+## Build
+
+```bash
+CPU_COUNT=16 python3 build-locally.py linux64
+```
+
+- `CPU_COUNT` is required (the scons build uses `-j ${CPU_COUNT}`).
+- From a non-interactive shell (no TTY), wrap it, because
+  `run_docker_build.sh` hardcodes `docker run -it`:
+
+  ```bash
+  script -qec "CPU_COUNT=16 python3 build-locally.py linux64" /dev/null
+  ```
+
+- Only recipes in `recipes/` are built. Recipes that also exist in `main`
+  (e.g. `humming-kernels`, `example-*`) are excluded automatically.
+- Move unrelated staged recipes **out of `recipes/`**, but do **not** put them
+  in a new folder at the repo root: `build_all.py` scans the whole repo for
+  recipe files and fails if they are not under `recipes/` or `broken-recipes/`
+  (keep them in git history / another branch instead).
+
+## Output
+
+```
+build_artifacts/linux-64/
+├── liblinks_and_nodes-2.10.0-py311h..._0.conda
+├── liblinks_and_nodes-2.10.0-py312h..._0.conda
+├── liblinks_and_nodes-2.10.0-py313h..._0.conda
+├── liblinks_and_nodes-2.10.0-py314h..._0.conda
+└── repodata.json
+```
+
+Tests (python import + CLI `--help` checks) run automatically as part of the
+build. To inspect a package:
+
+```bash
+python3 - <<'EOF'
+import zipfile, json, subprocess
+f = "build_artifacts/linux-64/liblinks_and_nodes-2.10.0-py311h..._0.conda"
+z = zipfile.ZipFile(f)
+inner = [n for n in z.namelist() if n.startswith("info-")][0]
+open("/tmp/info.tar.zst", "wb").write(z.read(inner))
+print(subprocess.check_output(
+    ["tar", "--zstd", "-xOf", "/tmp/info.tar.zst", "info/index.json"]).decode())
+EOF
+```
+
+## Test locally (without uploading)
+
+`pixi add` accepts an absolute path to a local `.conda` file: the package is
+installed directly and its dependencies are resolved from the manifest's
+channels — no upload needed.
+
+```bash
+mkdir test-ln && cd test-ln && pixi init
+# edit pixi.toml: channels = ["conda-forge", "araffin"]
+# (araffin provides vte-gtk3, gtksourceview-gtk3, libstring_util, libtomcrypt)
+pixi add /path/to/staged-recipes-vte/build_artifacts/linux-64/liblinks_and_nodes-2.10.0-py311h..._0.conda
+pixi run python -c "import links_and_nodes"
+pixi run ln_manager --help
+```
+
+Notes:
+
+- The dependency is recorded in `pixi.toml` as
+  `liblinks_and_nodes = { url = "file:///.../liblinks_and_nodes-2.10.0-py311h..._0.conda" }`.
+- Pick the file matching the env's python (py311 → python 3.11, py312 → 3.12, …);
+  the package pins `python_abi` accordingly.
+- pixi skips post-link scripts by default (warning about
+  `run-post-link-scripts`); harmless for import/CLI tests.
+- `ln_manager --help` prints `<unknown rlease>`: known upstream FIXME (the
+  version string comes from `git describe`, absent in the source archive) —
+  not a packaging error.
+
+## Python versions
+
+The variants come from the `python` list in
+`recipes/links_and_nodes/conda_build_config.yaml` (currently 3.11–3.14):
+
+- Every version must exist in the conda-forge pinning shipped in the Docker
+  image (`conda-forge-pinning`), otherwise the build fails before rattler-build
+  starts with a `combine_specs` "ambiguous variant config" error. This is why
+  **3.15 cannot be built yet** — it is not in the pinning.
+- Rerunning the build skips variants whose inputs did not change, so adding a
+  version only builds the new one.
+
+## Updating to a new LN version
+
+1. Get the source archive from the GitLab tag, e.g.
+   `https://gitlab.com/links_and_nodes/links_and_nodes/-/archive/<ver>/links_and_nodes-<ver>.tar.gz`
+   and compute its sha256 (or verify a local copy against it).
+2. `recipe.yaml`: bump `context.version`, update `source.sha256`.
+3. Check `pyproject.toml` in the archive for new/changed Python dependencies
+   → update `requirements.run`. Keep `python` **without** a version constraint
+   (conda-forge lint rule for non-noarch packages).
+4. Check `SConstruct` for build-layout changes (`--subdirs` names, moved
+   directories) and adapt `build.script`.
+5. Verify the `about.license_file` entries still exist in the archive.
+6. Rebuild.
+
+## Lint
+
+```bash
+pixi run -e conda-smithy lint
+```
+
+Rules that matter for this recipe:
+
+- `python` in `run` must have no version constraint (non-noarch packages).
+- Use `pkgconf`, not `pkg-config`.
+- Prefer `matplotlib-base` over `matplotlib` (LN's primary backend is
+  `GTK3Agg`, which is included in `matplotlib-base`).
+
+## Upload
+
+Use the `pixi` conda plugin (`pixi auth login` first if not authenticated):
+
+```bash
+# anaconda.org (araffin channel)
+pixi upload build_artifacts/linux-64/liblinks_and_nodes-2.10.0-*.conda \
+    anaconda --owner araffin
+
+# prefix.dev (links-and-nodes channel)
+pixi upload build_artifacts/linux-64/liblinks_and_nodes-2.10.0-*.conda \
+    prefix --channel links-and-nodes
+```
+
+Upload only the new `liblinks_and_nodes-2.10.0-*` files to avoid touching
+existing channel entries. Note: packages already built **before** a recipe edit
+keep the old recipe state in their metadata — fine for personal-channel
+uploads, but rebuild before the conda-forge PR so the merged recipe matches.
