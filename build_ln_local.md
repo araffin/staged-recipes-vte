@@ -138,19 +138,50 @@ Rules that matter for this recipe:
 
 ## Upload
 
-Use the `pixi` conda plugin (`pixi auth login` first if not authenticated):
+Use the `pixi` conda plugin. **The subcommand and its options must come before
+the package files** — `pixi upload <files> <subcommand> --opt ...` fails to
+parse ("unexpected argument").
 
 ```bash
 # anaconda.org (araffin channel)
-pixi upload build_artifacts/linux-64/liblinks_and_nodes-2.10.0-*.conda \
-    anaconda --owner araffin
+pixi upload anaconda --owner araffin \
+    build_artifacts/linux-64/liblinks_and_nodes-2.10.0-*.conda
 
 # prefix.dev (links-and-nodes channel)
-pixi upload build_artifacts/linux-64/liblinks_and_nodes-2.10.0-*.conda \
-    prefix --channel links-and-nodes
+pixi upload prefix --channel links-and-nodes \
+    build_artifacts/linux-64/liblinks_and_nodes-2.10.0-*.conda
 ```
 
 Upload only the new `liblinks_and_nodes-2.10.0-*` files to avoid touching
 existing channel entries. Note: packages already built **before** a recipe edit
 keep the old recipe state in their metadata — fine for personal-channel
 uploads, but rebuild before the conda-forge PR so the merged recipe matches.
+
+### Authentication
+
+`401 Unauthorized` means no valid token (or one without write access).
+
+**anaconda.org** — create an access token at
+`https://anaconda.org/<username>/settings/access` (logged in) with the
+`api:write` scope (or full API access), then:
+
+```bash
+pixi auth login anaconda.org --conda-token <TOKEN>
+```
+
+**prefix.dev** — create an API key in the prefix.dev account settings, then:
+
+```bash
+pixi auth login prefix.dev --token <KEY>
+```
+
+Or skip the keyring and pass it per invocation / via env:
+
+```bash
+pixi upload anaconda --owner araffin --api-key <TOKEN> <files>
+export ANACONDA_API_KEY=<TOKEN>
+export PREFIX_API_KEY=<KEY>
+```
+
+`pixi auth status` lists stored entries; a stale `*.anaconda.org` keyring entry
+will cause 401s until replaced — `pixi auth logout` it and log in again.
