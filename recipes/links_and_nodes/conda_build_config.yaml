@@ -1,0 +1,15 @@
+# Build matrix for this recipe (see conda-forge "multi-python" convention
+# with rattler-build: the `python` list defines the variants to build,
+# while the recipe itself only constrains `python >=3.10` in `run`).
+python:
+  - "3.11.*"
+  - "3.12.*"
+  - "3.13.*"
+  - "3.14.*"
+
+# gtksourceview-gtk3 / libstring_util / libtomcrypt are not (yet) on
+# conda-forge; they are pre-built on the araffin channel.
+# (Drop this once they land on conda-forge and the recipes in ../old are
+# merged as part of the PR again.)
+channel_sources:
+  - "araffin,conda-forge"
