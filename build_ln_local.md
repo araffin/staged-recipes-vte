@@ -11,7 +11,22 @@ a personal channel.
 | `recipes/links_and_nodes/recipe.yaml` | The recipe (package `liblinks_and_nodes`, built with scons) |
 | `recipes/links_and_nodes/conda_build_config.yaml` | Variant matrix: python versions + extra channels |
 | `build-locally.py` | Entry point: runs the conda-forge anvil Docker image, then rattler-build |
+| `Makefile` | Shortcuts for build, upload, and cleaning LN build scratch |
 | `build_artifacts/linux-64/` | Output: `.conda` files + `repodata.json` (a valid channel dir) |
+
+## Make targets
+
+```bash
+make build                         # detect CPU count automatically
+make build CPU_COUNT=8             # optional override
+make upload                        # upload to Anaconda.org / araffin
+make upload UPLOAD_TARGET=prefix   # upload to prefix.dev / links-and-nodes
+make clean                         # remove LN rattler build scratch only
+```
+
+`make clean` preserves `.conda` outputs and source/dependency caches. This
+keeps packages available for local testing or upload while clearing LN build
+work directories.
 
 ## Prerequisites
 
