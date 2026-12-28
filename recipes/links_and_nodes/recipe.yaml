@@ -32,6 +32,22 @@ build:
       --subdirs=libln,ln_runtime,python
     scons --from-env --prefix=$PREFIX install --write-env \
       --subdirs=libln,ln_runtime,python
+    # The source archive has no .git metadata, and the SCons install does not
+    # install these version files. Both packages read them at runtime.
+    for package in links_and_nodes_manager links_and_nodes_base; do
+      package_dir=""
+      for site_packages in "$PREFIX"/lib/python*/site-packages; do
+        if [ -d "$site_packages/$package" ]; then
+          package_dir="$site_packages/$package"
+          break
+        fi
+      done
+      if [ -z "$package_dir" ]; then
+        echo "Could not locate installed Python package: $package" >&2
+        exit 1
+      fi
+      printf '%s\n' '${{ version }}' > "$package_dir/version"
+    done
     # --numpy-include
     # --from-env
     # "--python={sys.executable}",

@@ -93,9 +93,10 @@ Notes:
   the package pins `python_abi` accordingly.
 - pixi skips post-link scripts by default (warning about
   `run-post-link-scripts`); harmless for import/CLI tests.
-- `ln_manager --help` prints `<unknown rlease>`: known upstream FIXME (the
-  version string comes from `git describe`, absent in the source archive) —
-  not a packaging error.
+- The recipe writes the conda package version into the `version` files read by
+  `links_and_nodes_manager` and `links_and_nodes_base`, avoiding the source
+  archive's missing-`.git` version fallback. Rebuild after changing this fix;
+  previously built packages keep the old files.
 
 ## Python versions
 
