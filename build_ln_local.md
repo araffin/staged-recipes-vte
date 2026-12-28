@@ -26,15 +26,18 @@ a personal channel.
 ## Build
 
 ```bash
-CPU_COUNT=16 python3 build-locally.py linux64
+./build_ln.sh
 ```
 
-- `CPU_COUNT` is required (the scons build uses `-j ${CPU_COUNT}`).
+- `build_ln.sh` detects available processors with `nproc` (then `getconf` as a
+  fallback); override with `CPU_COUNT=16 ./build_ln.sh` if needed. The scons
+  build uses `-j ${CPU_COUNT}`. The script wraps the command with `script` when
+  run without a TTY, because `run_docker_build.sh` hardcodes `docker run -it`.
 - From a non-interactive shell (no TTY), wrap it, because
   `run_docker_build.sh` hardcodes `docker run -it`:
 
   ```bash
-  script -qec "CPU_COUNT=16 python3 build-locally.py linux64" /dev/null
+  CPU_COUNT=16 ./build_ln.sh
   ```
 
 - Only recipes in `recipes/` are built. Recipes that also exist in `main`
@@ -153,10 +156,21 @@ pixi upload prefix --channel links-and-nodes \
     build_artifacts/linux-64/liblinks_and_nodes-2.10.0-*.conda
 ```
 
-Upload only the new `liblinks_and_nodes-2.10.0-*` files to avoid touching
-existing channel entries. Note: packages already built **before** a recipe edit
-keep the old recipe state in their metadata — fine for personal-channel
-uploads, but rebuild before the conda-forge PR so the merged recipe matches.
+The recipe build number is `1` because the version-file packaging fix changes
+the package contents after build `0` was uploaded. `upload_ln.sh` reads the
+version and build number from the recipe, selects only matching files, and
+requires the destination explicitly:
+
+```bash
+./upload_ln.sh anaconda
+./upload_ln.sh prefix
+```
+
+It uses `araffin` / `main` for Anaconda.org and `links-and-nodes` for prefix.dev
+by default. Override with `ANACONDA_OWNER`, `ANACONDA_CHANNEL`, or
+`PREFIX_CHANNEL`. Authenticate first as described below. Do not use `--force`
+to replace build `0`; publishing build `1` leaves the original artifact intact
+and gives the solver a higher build number to select.
 
 ### Authentication
 

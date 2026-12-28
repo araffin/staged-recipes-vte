@@ -24,7 +24,7 @@ source:
   # FIXME: package also `python_pkg` with scons to have liblinks_and_nodes
 
 build:
-  number: 0
+  number: 1
   skip: not unix
   # script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation -C with-manager=true
   script: |
