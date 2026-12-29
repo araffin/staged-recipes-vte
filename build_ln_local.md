@@ -183,9 +183,11 @@ requires the destination explicitly:
 
 It uses `araffin` / `main` for Anaconda.org and `links-and-nodes` for prefix.dev
 by default. Override with `ANACONDA_OWNER`, `ANACONDA_CHANNEL`, or
-`PREFIX_CHANNEL`. Authenticate first as described below. Do not use `--force`
-to replace build `0`; publishing build `1` leaves the original artifact intact
-and gives the solver a higher build number to select.
+`PREFIX_CHANNEL`. Authenticate first as described below. The helper uses
+`--skip-existing`, so retrying skips files already on the channel and uploads
+the remaining packages. Do not use `--force` to replace build `0`; publishing
+build `1` leaves the original artifact intact and gives the solver a higher
+build number to select.
 
 ### Authentication
 

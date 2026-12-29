@@ -25,13 +25,13 @@ recipe="recipes/links_and_nodes/recipe.yaml"
 version="$(awk '
   /^context:/ { in_context = 1; next }
   in_context && /^[^[:space:]]/ { exit }
-  in_context && $1 == "version:" { gsub(/\"/, "", $2); print $2; exit }
-' "$recipe")}"
+  in_context && $1 == "version:" { gsub(/"/, "", $2); print $2; exit }
+' "$recipe")"
 build_number="$(awk '
   /^build:/ { in_build = 1; next }
   in_build && /^[^[:space:]]/ { exit }
   in_build && $1 == "number:" { print $2; exit }
-' "$recipe")}"
+' "$recipe")"
 
 if [[ -z "$version" || -z "$build_number" ]]; then
   echo "Could not read version/build number from $recipe" >&2
@@ -54,11 +54,13 @@ case "$1" in
     exec pixi upload anaconda \
       --owner "${ANACONDA_OWNER:-araffin}" \
       --channel "${ANACONDA_CHANNEL:-main}" \
+      --skip-existing \
       "${packages[@]}"
     ;;
   prefix)
     exec pixi upload prefix \
       --channel "${PREFIX_CHANNEL:-links-and-nodes}" \
+      --skip-existing \
       "${packages[@]}"
     ;;
   *)
