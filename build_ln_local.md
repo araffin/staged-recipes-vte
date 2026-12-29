@@ -116,6 +116,62 @@ Notes:
   archive's missing-`.git` version fallback. Rebuild after changing this fix;
   previously built packages keep the old files.
 
+## Build a C++ consumer in Pixi
+
+The conda package installs headers under `$CONDA_PREFIX/include`, `libln` under
+`$CONDA_PREFIX/lib`, and a CMake package config under
+`$CONDA_PREFIX/lib/cmake/liblinks_and_nodes`. Activate the Pixi environment
+first (`pixi shell`), then use either example below. Both use this `main.cpp`:
+
+```cpp
+#include <ln/ln.h>
+
+int main()
+{
+    return ln_get_library_version() > 0 ? 0 : 1;
+}
+```
+
+### CMake
+
+`CMakeLists.txt`:
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(ln_consumer LANGUAGES CXX)
+
+find_package(liblinks_and_nodes CONFIG REQUIRED)
+add_executable(ln_consumer main.cpp)
+target_link_libraries(ln_consumer PRIVATE liblinks_and_nodes::liblinks_and_nodes)
+```
+
+Build with:
+
+```bash
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$CONDA_PREFIX"
+cmake --build build
+```
+
+### Plain Make
+
+`Makefile` (the recipe command must start with a tab):
+
+```make
+ifeq ($(CONDA_PREFIX),)
+$(error Activate the Pixi environment first so CONDA_PREFIX is set)
+endif
+
+CPPFLAGS += -I$(CONDA_PREFIX)/include
+LDFLAGS += -L$(CONDA_PREFIX)/lib -Wl,-rpath,$(CONDA_PREFIX)/lib
+LDLIBS += -lln
+
+ln_consumer: main.cpp
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
+```
+
+Build with `make`. The rpath points the executable at the active Pixi
+environment's libraries when it runs.
+
 ## Python versions
 
 The variants come from the `python` list in
